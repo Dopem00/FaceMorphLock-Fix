@@ -1,7 +1,7 @@
-# Face Morph Lock Fix - SKSE plugin for Skyrim Special Edition (AE runtimes 1.6.x / 1.7.x).
+# Face Morph Lock Fix - SKSE plugin for Skyrim Special Edition (AE 1.6.x / 1.7.x, SE 1.5.97) and Skyrim VR 1.4.15, one DLL.
 # Builds against a CommonLibSSE-NG checkout (alandtse/CommonLibVR, 12.1 or newer, which reads Address Library format 5).
 cmake_minimum_required(VERSION 3.24.0)
-project(FaceMorphLockFix VERSION 1.0.0 LANGUAGES CXX)
+project(FaceMorphLockFix VERSION 1.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -14,7 +14,7 @@ endif()
 
 set(ENABLE_SKYRIM_SE ON  CACHE BOOL "" FORCE)
 set(ENABLE_SKYRIM_AE ON  CACHE BOOL "" FORCE)
-set(ENABLE_SKYRIM_VR OFF CACHE BOOL "" FORCE)
+set(ENABLE_SKYRIM_VR ON  CACHE BOOL "" FORCE)
 set(BUILD_TESTS      OFF CACHE BOOL "" FORCE)
 add_subdirectory("${COMMONLIB_PATH}" CommonLibSSE EXCLUDE_FROM_ALL)
 include("${COMMONLIB_PATH}/cmake/CommonLibSSE.cmake")

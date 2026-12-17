@@ -2,7 +2,8 @@
 
 ![FaceMorphLock Fix](docs/banner.png)
 
-A small SKSE plugin for Skyrim Special Edition (Anniversary Edition runtimes 1.6.x / 1.7.x). It fixes a game bug that
+A small SKSE plugin for Skyrim Special Edition (Anniversary Edition 1.6.x / 1.7.x, and SE 1.5.97) and Skyrim VR 1.4.15,
+one DLL for all of them. It fixes a game bug that
 can freeze the game for good: the screen stops, the sound may loop, and nothing responds, but the game does not crash.
 
 **Download:** [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/203632) ·
@@ -25,7 +26,8 @@ This plugin adds the missing unlock. The morph is still skipped, exactly as the 
 
 ## Technical write-up
 
-Address Library IDs are AE IDs (shared by 1.6.x and 1.7.x).
+Address Library IDs are AE IDs (shared by 1.6.x and 1.7.x). The SE 1.5.97 IDs (also used on VR through the VR Address
+Library) are in the table under "Runtime coverage".
 
 | ID | What it is |
 |---|---|
@@ -104,17 +106,36 @@ the bytes it read just before.
 |---|---|
 | 1.7.104 | Verified: the bytes were checked against the game's code, and the fix was tested in game (a freeze that happened 3 times in 3 tries did not happen in 4 tries) |
 | Other AE builds (1.6.x, other 1.7.x) | Byte-check guarded: patched only if every byte matches, otherwise "not applied" |
-| SE 1.5.97 | Not supported yet. The SE Address Library IDs for these functions are not known to us. It logs "not applied" and does nothing |
-| VR | Not supported (same reason) |
+| SE 1.5.97 | Needs a player's log to confirm. Patched only if the code matches the AE pattern byte for byte; otherwise it logs "not applied" plus the function's bytes |
+| VR 1.4.15 | Needs a player's log to confirm. Same as SE, with the vertex count read at `[rdi+0x19A]` (VR's BSTriShape data sits 0x40 later) |
 
-If you can confirm the SE or VR IDs and bytes, a pull request is welcome.
+SE and VR IDs (from 1.1.0):
+
+| | AE | SE 1.5.97 | VR 1.4.15 (via the VR Address Library) |
+|---|---|---|---|
+| face morph function | 26917 | 26342 (`0x1403D6410`) | 26342 (`0x1403E5D80`) |
+| lock dynamic data | 70950 | 69566 (`0x140C723C0`) | 69566 (`0x140CB8770`) |
+| unlock dynamic data | 70952 | 69568 (`0x140C72420`) | 69568 (`0x140CB87D0`) |
+
+Sources: meh321's SE-to-AE address match (`se-ae-attempted-match.csv` in
+[alandtse/skyrim_vr_address_library](https://github.com/alandtse/skyrim_vr_address_library)) maps SE `0x1403D6410` to
+AE 1.6.318 `0x1403EE300` (ID 26917) and the two lock functions to 70950 / 70952. The SE and VR functions are `0x4D0`
+bytes long, like AE's. The VR addresses come from the same repo's `addrlib.csv`, the source of the VR Address Library.
+The SE and VR code bytes have not been seen by us. That is why the plugin checks the full pattern first and, on a
+mismatch, writes the whole function to its log.
+
+If you play on SE or VR, please send us your `FaceMorphLockFix.log` (GitHub issue or Nexus comment), whether it says
+`applied` or `not applied`.
 
 ## Log
 
 `Documents/My Games/Skyrim Special Edition/SKSE/FaceMorphLockFix.log`
 
 - `applied: ID 26917 +0x80 ... cave at 0x...`: the fix is active.
-- `not applied (bytes differ): ...`: your game's code is different. Nothing was changed.
+- `not applied (bytes differ): ...`: your game's code is different. Nothing was changed. The lines after it, from
+  `code dump for the author` to `code dump end`, are the function's bytes: please send them to us.
+- `SE runtime: ...` / `VR runtime: ...` and `... the code matched the expected pattern byte for byte`: you are on a
+  runtime we could not test yet, and the fix applied. Please tell us.
 - `not applied: ... another plugin has patched this spot`: another fix is already there. Nothing was changed.
 - `leak path taken N time(s) since the game started`: written on new game, load and save. Each time is one place where
   the game would have left a face locked. A number above 0 means a head part's `.tri` does not match its mesh. The plugin
@@ -122,7 +143,9 @@ If you can confirm the SE or VR IDs and bytes, a pull request is welcome.
 
 ## Install
 
-Requirements: [SKSE64](https://skse.silverlock.org/) and [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) (AE version).
+Requirements: [SKSE64](https://skse.silverlock.org/) and [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
+(AE version on AE, "All in one" on SE 1.5.97). On VR: [SKSEVR](https://skse.silverlock.org/) and
+[VR Address Library for SKSEVR](https://www.nexusmods.com/skyrimspecialedition/mods/58101).
 
 Get it from [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/203632) or the
 [GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases). Install with your mod manager, or copy `SKSE/Plugins/FaceMorphLockFix.dll` into `Data/SKSE/Plugins/`. It has no

@@ -15,13 +15,34 @@
 // The fix repoints that one early-exit jump to a small cave that unlocks the shape first and then jumps to the same
 // epilogue. The morph is still skipped, exactly as before; only the lock is released. Every byte the patch relies on
 // is checked first; on any mismatch nothing is written.
+//
+// SE 1.5.97 and VR 1.4.15 (not tested in game yet): the same function is SE ID 26342, lock 69566, unlock 69568. Sources:
+// meh321's SE->AE address match (se-ae-attempted-match.csv in alandtse/skyrim_vr_address_library) maps SE 0x1403D6410
+// (ID 26342) onto AE 1.6.318 0x1403EE300 (ID 26917) and the two lock functions onto 70950 / 70952; the function is
+// 0x4D0 bytes long on all three runtimes. The VR Address Library (addrlib.csv in the same repo) maps those SE IDs to VR.
+// The pattern is the AE one at the same offsets; on VR the BSTriShape runtime data sits 0x40 further (CommonLibVR
+// BSTriShape.h: 0x158 / 0x198), so the vertex count read is [rdi+0x19A]. On a mismatch the whole function is written
+// to the log so a player can send it to us.
 
 namespace
 {
+	struct Target
+	{
+		std::string_view runtime;
+		std::uint64_t    applyFaceMorphID;
+		std::uint64_t    lockDynamicDataID;
+		std::uint64_t    unlockDynamicDataID;
+		std::uint32_t    vertexCountOffset;  // BSTriShape vertex count, read by movzx ecx,word [rdi+disp32]
+		bool             tested;
+	};
+
 	// AE (1.6.x / 1.7.x) Address Library IDs
-	constexpr std::uint64_t kApplyFaceMorphID = 26917;
-	constexpr std::uint64_t kLockDynamicDataID = 70950;
-	constexpr std::uint64_t kUnlockDynamicDataID = 70952;
+	constexpr Target kAE{ "AE"sv, 26917, 70950, 70952, 0x15A, true };
+	// SE 1.5.97 IDs; the VR Address Library maps the same IDs on VR 1.4.15
+	constexpr Target kSE{ "SE"sv, 26342, 69566, 69568, 0x15A, false };
+	constexpr Target kVR{ "VR"sv, 26342, 69566, 69568, 0x19A, false };
+
+	constexpr std::size_t kFunctionSize = 0x4D0;  // AE 1.6.318, SE 1.5.97 and VR 1.4.15 alike
 
 	// offsets inside ID 26917, read from the 1.7.104 code; any other AE build is patched only if every byte below matches
 	constexpr std::size_t kLockBlock = 0x57;     // mov rdi,rax / mov [rsp+0xA8],rax / mov rcx,rax / call LockDynamicData
@@ -108,37 +129,62 @@ namespace
 		}
 	};
 
+	// the function's code as hex, 32 bytes a line, so a player on an untested runtime can send it to us
+	void LogCode(const Target& a_target, std::uintptr_t a_func, std::uintptr_t a_lockFn, std::uintptr_t a_unlockFn)
+	{
+		const auto base = REL::Module::get().base();
+		logger::warn("code dump for the author: {} {} ID {} at +0x{:X}, lock ID {} at +0x{:X}, unlock ID {} at +0x{:X}, {} bytes:",
+			a_target.runtime, REL::Module::get().version().string("."sv), a_target.applyFaceMorphID, a_func - base,
+			a_target.lockDynamicDataID, a_lockFn - base, a_target.unlockDynamicDataID, a_unlockFn - base, kFunctionSize);
+		const auto code = reinterpret_cast<const std::uint8_t*>(a_func);
+		for (std::size_t line = 0; line < kFunctionSize; line += 32) {
+			std::string hex;
+			for (std::size_t i = line; i < line + 32 && i < kFunctionSize; ++i) {
+				hex += std::format("{:02X} ", code[i]);
+			}
+			hex.pop_back();
+			logger::warn("  +{:03X}: {}", line, hex);
+		}
+		logger::warn("code dump end");
+	}
+
 	void Install()
 	{
 		const auto ver = REL::Module::get().version();
 		logger::info("Skyrim {}", ver.string("."sv));
 
-		if (!REL::Module::IsAE()) {
-			logger::warn("not applied: this runtime is not supported yet (only AE 1.6.x / 1.7.x addresses are known), nothing patched");
-			return;
+		const Target& target = REL::Module::IsVR() ? kVR : REL::Module::IsAE() ? kAE : kSE;
+		if (!target.tested) {
+			logger::info("{} runtime: the IDs and code bytes for it come from public address data and are not tested in game yet; patched only on an exact match", target.runtime);
 		}
 
-		const auto func = REL::ID(kApplyFaceMorphID).address();
-		const auto lockFn = REL::ID(kLockDynamicDataID).address();
-		const auto unlockFn = REL::ID(kUnlockDynamicDataID).address();
+		const auto func = REL::ID(target.applyFaceMorphID).address();
+		const auto lockFn = REL::ID(target.lockDynamicDataID).address();
+		const auto unlockFn = REL::ID(target.unlockDynamicDataID).address();
 		const auto jb = func + kJb;
 		const auto epilogue = func + kEpilogue;
 		const auto jbTarget = RelTarget(jb + 2, jb + 6);
 
-		if (BytesAt(func + kCheckBlock, kCheckBytes) && jbTarget != epilogue &&
-			(jbTarget < func || jbTarget >= func + 0x4D0)) {
+		auto checkBytes = kCheckBytes;
+		std::memcpy(checkBytes.data() + 16, &target.vertexCountOffset, sizeof(target.vertexCountOffset));
+
+		if (BytesAt(func + kCheckBlock, checkBytes) && jbTarget != epilogue &&
+			(jbTarget < func || jbTarget >= func + kFunctionSize)) {
 			logger::warn("not applied: the early exit in ID {} already jumps out of the function (0x{:X}); another plugin has patched this spot",
-				kApplyFaceMorphID, jbTarget);
+				target.applyFaceMorphID, jbTarget);
 			return;
 		}
 
 		const bool lockOk = BytesAt(func + kLockBlock, kLockBytes) && RelTarget(func + kLockCall + 1, func + kLockCall + 5) == lockFn;
-		const bool checkOk = BytesAt(func + kCheckBlock, kCheckBytes) && jbTarget == epilogue;
+		const bool checkOk = BytesAt(func + kCheckBlock, checkBytes) && jbTarget == epilogue;
 		const bool unlockOk = BytesAt(func + kUnlockBlock, kUnlockBytes) && RelTarget(func + kUnlockCall + 1, func + kUnlockCall + 5) == unlockFn;
+		// the epilogue reads rbx back from the caller's home slot at rsp+0xA0, so the frame is 0x98 bytes and rsp is
+		// 16-byte aligned in the cave below
 		const bool epilogueOk = BytesAt(epilogue, kEpilogueBytes);
 		if (!lockOk || !checkOk || !unlockOk || !epilogueOk) {
 			logger::warn("not applied (bytes differ): ID {} at 0x{:X} is not the expected code (lock {}, check {}, unlock {}, epilogue {}), nothing patched",
-				kApplyFaceMorphID, func, lockOk, checkOk, unlockOk, epilogueOk);
+				target.applyFaceMorphID, func, lockOk, checkOk, unlockOk, epilogueOk);
+			LogCode(target, func, lockFn, unlockFn);
 			return;
 		}
 
@@ -167,7 +213,11 @@ namespace
 
 		g_applied = true;
 		logger::info("applied: ID {} +0x{:X} (early exit when the face morph has more vertices than the head mesh) now unlocks the shape first; cave at 0x{:X}",
-			kApplyFaceMorphID, kJb, cave);
+			target.applyFaceMorphID, kJb, cave);
+		if (!target.tested) {
+			logger::info("{} {}: the code matched the expected pattern byte for byte; please tell the author (GitHub or Nexus) that it applied on your runtime",
+				target.runtime, ver.string("."sv));
+		}
 	}
 
 	void ReportCount()

@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+
+- SE 1.5.97 and VR 1.4.15 support, in the same DLL as AE. Needs a player's log to confirm: the SE and VR code was not
+  available to us. IDs: SE 26342 (face morph), 69566 (lock), 69568 (unlock), from meh321's SE-to-AE address match; VR
+  through the VR Address Library. The plugin patches only if the code matches the AE pattern byte for byte (on VR with
+  the vertex count at `[rdi+0x19A]`).
+- On any byte mismatch, the log now also holds the function's bytes ("code dump for the author"), so a player can send
+  them to us. AE behaviour is unchanged.
+
+## Unreleased (after 1.0.0)
 
 - Licence is now the GNU GPL v3 or later (1.0.0 was first released under MIT): use, change and redistribute it;
   shared versions stay GPL with source, and keep the credit "FaceMorphLock Fix by Dopem" (NOTICE, GPL v3 section 7(b)).

@@ -10,6 +10,9 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <memory>
+#include <string>
+#include <string_view>
 using namespace std::literals;
 namespace logger = SKSE::log;
