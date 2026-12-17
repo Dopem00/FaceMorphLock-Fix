@@ -13,7 +13,7 @@ author attribution: "FaceMorphLock Fix by Dopem", with a link to
 https://github.com/Dopem00/FaceMorphLock-Fix, in the notices and documentation
 that come with it.
 
-Third-party components used to build it:
-- CommonLibSSE-NG (MIT licence)
-- Xbyak (BSD-3-Clause licence)
-- spdlog (MIT licence)
+Third-party components compiled into the plugin (licence texts in THIRD-PARTY-NOTICES.txt):
+- CommonLibSSE NG (GPL-3.0-or-later with the Modding and Linking Exceptions; originally MIT)
+- spdlog (MIT), {fmt} (MIT), Xbyak (BSD-3-Clause), DirectXMath (MIT),
+  DirectX Tool Kit (MIT), rapidcsv (BSD-3-Clause)

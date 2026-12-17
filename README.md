@@ -146,7 +146,9 @@ Run it from a "x64 Native Tools Command Prompt for VS 2022". The DLL and PDB end
   and build on it, as long as what you share stays under the GPL with its source available, and you keep the credit
   "FaceMorphLock Fix by Dopem" with a link to https://github.com/Dopem00/FaceMorphLock-Fix (an additional term under
   GPL v3 section 7(b), written in `NOTICE`).
-- Built on [CommonLibSSE-NG](https://github.com/alandtse/CommonLibVR) (MIT), [Xbyak](https://github.com/herumi/xbyak)
-  (BSD-3), [spdlog](https://github.com/gabime/spdlog) (MIT).
+- Built on [CommonLibSSE NG](https://github.com/alandtse/CommonLibSSE-NG) (GPL-3.0-or-later with the Modding and
+  Linking Exceptions), [spdlog](https://github.com/gabime/spdlog) and [{fmt}](https://github.com/fmtlib/fmt) (MIT),
+  [Xbyak](https://github.com/herumi/xbyak) (BSD-3), DirectXMath and DirectXTK (MIT) and rapidcsv (BSD-3); their
+  licence texts are in `THIRD-PARTY-NOTICES.txt`.
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) by meh321.
 - Found with a hang dump read by hand. Thanks to everyone who wrote hang and crash loggers.

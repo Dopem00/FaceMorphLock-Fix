@@ -5,6 +5,8 @@
 - Licence is now the GNU GPL v3 or later (1.0.0 was first released under MIT): use, change and redistribute it;
   shared versions stay GPL with source, and keep the credit "FaceMorphLock Fix by Dopem" (NOTICE, GPL v3 section 7(b)).
 - README banner image.
+- THIRD-PARTY-NOTICES.txt with the licences of everything compiled into the plugin (CommonLibSSE NG is
+  GPL-3.0-or-later with the Modding and Linking Exceptions, which is also why this plugin is GPL).
 
 ## 1.0.0
 
