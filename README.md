@@ -5,6 +5,9 @@
 A small SKSE plugin for Skyrim Special Edition (Anniversary Edition runtimes 1.6.x / 1.7.x). It fixes a game bug that
 can freeze the game for good: the screen stops, the sound may loop, and nothing responds, but the game does not crash.
 
+**Download:** [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/203632) ·
+[GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases)
+
 ## The bug in plain words
 
 When an NPC talks or shows an expression, the game bends the vertices of their head meshes using morphs from a `.tri`
@@ -121,7 +124,8 @@ If you can confirm the SE or VR IDs and bytes, a pull request is welcome.
 
 Requirements: [SKSE64](https://skse.silverlock.org/) and [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) (AE version).
 
-Install with your mod manager, or copy `SKSE/Plugins/FaceMorphLockFix.dll` into `Data/SKSE/Plugins/`. It has no
+Get it from [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/203632) or the
+[GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases). Install with your mod manager, or copy `SKSE/Plugins/FaceMorphLockFix.dll` into `Data/SKSE/Plugins/`. It has no
 `.esp` and no settings. It is safe to add or remove at any time, because it writes nothing into saves.
 
 ## Building from source
