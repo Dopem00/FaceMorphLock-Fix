@@ -1,14 +1,17 @@
 FaceMorphLock Fix
-Copyright 2026 Dopem
+Copyright (C) 2026 Dopem
 https://github.com/Dopem00/FaceMorphLock-Fix
 
-This product is FaceMorphLock Fix by Dopem, licensed under the Apache License,
-Version 2.0 (see LICENSE).
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE file.
 
-If you redistribute it, a modified version of it, or its fix inside your own
-plugin or collection, keep this NOTICE file with it (Apache License 2.0,
-section 4(d)) and credit "FaceMorphLock Fix by Dopem" with a link to the
-project page above.
+Additional term (GNU GPL v3, section 7(b)): anyone who conveys this program, a
+modified version of it, or a work that includes its code must preserve this
+author attribution: "FaceMorphLock Fix by Dopem", with a link to
+https://github.com/Dopem00/FaceMorphLock-Fix, in the notices and documentation
+that come with it.
 
 Third-party components used to build it:
 - CommonLibSSE-NG (MIT licence)

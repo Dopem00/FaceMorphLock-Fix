@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Licence is now the Apache License 2.0 with a NOTICE file (1.0.0 was released under MIT): use, change and
-  redistribute it freely, but keep the NOTICE file with it and credit "FaceMorphLock Fix by Dopem".
+- Licence is now the GNU GPL v3 or later (1.0.0 was first released under MIT): use, change and redistribute it;
+  shared versions stay GPL with source, and keep the credit "FaceMorphLock Fix by Dopem" (NOTICE, GPL v3 section 7(b)).
 - README banner image.
 
 ## 1.0.0
