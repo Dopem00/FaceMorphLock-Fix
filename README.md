@@ -1,0 +1,148 @@
+# FaceMorphLock Fix
+
+A small SKSE plugin for Skyrim Special Edition (Anniversary Edition runtimes 1.6.x / 1.7.x). It fixes a game bug that
+can freeze the game for good: the screen stops, the sound may loop, and nothing responds, but the game does not crash.
+
+## The bug in plain words
+
+When an NPC talks or shows an expression, the game bends the vertices of their head meshes using morphs from a `.tri`
+file. Before it bends a mesh, it locks that mesh so no other thread can touch it at the same time. It then checks
+whether the morph has more vertices than the mesh. If it does (a `.tri` that does not match its head mesh, which is
+common with custom heads, hair, brows and other head parts), the game skips the morph, as it should. But on that path
+it **forgets to unlock the mesh**.
+
+The thread that forgot can still enter its own lock again, so nothing happens at first. The next time another worker
+thread morphs that face, it waits for the lock forever. The game's job manager waits for that worker, and the main
+thread waits for the job manager. The game is frozen. It tends to happen again and again at the same place, whenever the
+NPC with the mismatched head part is nearby and talking or emoting.
+
+This plugin adds the missing unlock. The morph is still skipped, exactly as the game intends, and the mesh is unlocked.
+
+## Technical write-up
+
+Address Library IDs are AE IDs (shared by 1.6.x and 1.7.x).
+
+| ID | What it is |
+|---|---|
+| 26917 | Applies one face morph to a head part `BSDynamicTriShape` (called from the face-morph job: 26999 -> 26988 -> 26990 -> 26926 -> 26917) |
+| 70950 | `BSDynamicTriShape` lock dynamic data (takes the shape's spin lock at +0x168, returns the vertex buffer) |
+| 70952 | `BSDynamicTriShape` unlock dynamic data (releases that lock) |
+| 35409 | Main thread: wait for the JobListManager to finish its job lists |
+
+Inside 26917 (offsets from the 1.7.104 build):
+
+```
++0x57  mov rdi,rax                    ; rdi = the BSDynamicTriShape
++0x5A  mov [rsp+0xA8],rax
++0x62  mov rcx,rax
++0x65  call 70950                     ; lock
+...
++0x73  mov ebx,[r14+0x30]             ; morph vertex count
++0x77  movzx ecx,word [rdi+0x15A]     ; shape vertex count
++0x7E  cmp ecx,ebx
++0x80  jb +0x4A5                      ; morph bigger than shape -> epilogue, NO unlock   <-- the bug
+...
++0x472 mov rcx,[rsp+0xA8]
++0x47A call 70952                     ; unlock (normal path only)
+...
++0x4A5 mov rbx,[rsp+0xA0]             ; epilogue
+```
+
+The spin lock lets its owner re-enter, and it counts the entries. Each skipped morph leaves one more count held by
+whichever job thread ran it. When a different job thread later morphs the same shape, it spins in `BSSpinLock::Lock`
+(sleeping 1 ms per round) forever.
+
+### How to recognise it in a crash or hang log
+
+The game is frozen but has not crashed. If you take a dump of the hung process (BlackBox, a crash logger with hang
+detection, or Task Manager -> Create dump file and a debugger), you see:
+
+- the **main thread** inside `Main::Update` (AE ID 36564), waiting in **ID 35409** (`WaitForSingleObjectEx`, infinite)
+  for the JobListManager. Hook DLLs on the main thread's stack (anything that detours `Main::Update`) are only
+  bystanders;
+- the **JobListManager** thread waiting (infinite) for one of its job lists (ID 35423);
+- one **job worker thread** in the face-morph job (`26999 -> ... -> 26917 -> 70950`), spinning in `BSSpinLock::Lock`
+  (ID 13663) with `Sleep(1)`. Hang detectors often call this "no busy thread" because it sleeps;
+- the lock at `+0x168` of a `BSDynamicTriShape` whose parent is a `BSFaceGenNiNode`, owned by another (idle) job worker,
+  with a count of 1 or more.
+
+## The fix
+
+The plugin points that one `jb` at `+0x80` to a small piece of code in the SKSE trampoline:
+
+```
+lock inc qword [counter]   ; how many times the leak path was taken (for the log)
+mov rcx, rdi               ; the shape that was locked at +0x65
+call 70952                 ; unlock it
+jmp 26917+0x4A5            ; the same epilogue as before
+```
+
+Only `rax` and `rcx` are changed, and the epilogue needs neither. The stack is 16-byte aligned at that point, so the call
+follows the Windows x64 ABI. Nothing else in the game is changed.
+
+### Safety
+
+Before writing anything, the plugin checks:
+
+- the lock block (`+0x57`) and that its call goes to ID 70950;
+- the vertex check (`+0x6A` ... `+0x81`) and that the `jb` goes to `+0x4A5`;
+- the normal unlock block (`+0x472`) and that its call goes to ID 70952;
+- the epilogue bytes at `+0x4A5`.
+
+If any check fails, it logs `not applied (bytes differ)` and patches nothing. If the `jb` already points outside the
+function (another plugin patched the same spot), it logs that and patches nothing. The final write is checked against
+the bytes it read just before.
+
+### Runtime coverage
+
+| Runtime | Status |
+|---|---|
+| 1.7.104 | Verified: the bytes were checked against the game's code, and the fix was tested in game (a freeze that happened 3 times in 3 tries did not happen in 4 tries) |
+| Other AE builds (1.6.x, other 1.7.x) | Byte-check guarded: patched only if every byte matches, otherwise "not applied" |
+| SE 1.5.97 | Not supported yet. The SE Address Library IDs for these functions are not known to us. It logs "not applied" and does nothing |
+| VR | Not supported (same reason) |
+
+If you can confirm the SE or VR IDs and bytes, a pull request is welcome.
+
+## Log
+
+`Documents/My Games/Skyrim Special Edition/SKSE/FaceMorphLockFix.log`
+
+- `applied: ID 26917 +0x80 ... cave at 0x...`: the fix is active.
+- `not applied (bytes differ): ...`: your game's code is different. Nothing was changed.
+- `not applied: ... another plugin has patched this spot`: another fix is already there. Nothing was changed.
+- `leak path taken N time(s) since the game started`: written on new game, load and save. Each time is one place where
+  the game would have left a face locked. A number above 0 means a head part's `.tri` does not match its mesh. The plugin
+  handles it, but that NPC may miss some expressions (that part is not changed).
+
+## Install
+
+Requirements: [SKSE64](https://skse.silverlock.org/) and [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) (AE version).
+
+Install with your mod manager, or copy `SKSE/Plugins/FaceMorphLockFix.dll` into `Data/SKSE/Plugins/`. It has no
+`.esp` and no settings. It is safe to add or remove at any time, because it writes nothing into saves.
+
+## Building from source
+
+Needs: Visual Studio 2022 (C++ desktop workload or Build Tools), CMake 3.24+, Ninja, vcpkg, and a checkout of
+[alandtse/CommonLibVR](https://github.com/alandtse/CommonLibVR) (branch `ng`, 12.1 or newer).
+
+```bat
+set VCPKG_ROOT=C:\path\to\vcpkg
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+  -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake ^
+  -DVCPKG_TARGET_TRIPLET=x64-windows-static ^
+  -DCOMMONLIB_PATH=C:\path\to\CommonLibVR
+cmake --build build --config Release
+```
+
+Run it from a "x64 Native Tools Command Prompt for VS 2022". The DLL and PDB end up in `build/`.
+
+## Credits and licence
+
+- Fix and plugin: Dopem. MIT licence, see `LICENSE`. You are welcome to use this fix in your own plugins and fix
+  collections; a credit line is appreciated.
+- Built on [CommonLibSSE-NG](https://github.com/alandtse/CommonLibVR) (MIT), [Xbyak](https://github.com/herumi/xbyak)
+  (BSD-3), [spdlog](https://github.com/gabime/spdlog) (MIT).
+- [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) by meh321.
+- Found with a hang dump read by hand. Thanks to everyone who wrote hang and crash loggers.
