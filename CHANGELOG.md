@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Licence is now the Apache License 2.0 with a NOTICE file (1.0.0 was released under MIT): use, change and
+  redistribute it freely, but keep the NOTICE file with it and credit "FaceMorphLock Fix by Dopem".
+- README banner image.
+
 ## 1.0.0
 
 - First release.

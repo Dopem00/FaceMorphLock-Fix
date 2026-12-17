@@ -1,5 +1,7 @@
 # FaceMorphLock Fix
 
+![FaceMorphLock Fix](docs/banner.png)
+
 A small SKSE plugin for Skyrim Special Edition (Anniversary Edition runtimes 1.6.x / 1.7.x). It fixes a game bug that
 can freeze the game for good: the screen stops, the sound may loop, and nothing responds, but the game does not crash.
 
@@ -140,8 +142,9 @@ Run it from a "x64 Native Tools Command Prompt for VS 2022". The DLL and PDB end
 
 ## Credits and licence
 
-- Fix and plugin: Dopem. MIT licence, see `LICENSE`. You are welcome to use this fix in your own plugins and fix
-  collections; a credit line is appreciated.
+- Fix and plugin: Dopem. Apache License 2.0, see `LICENSE` and `NOTICE`. You may use, change and redistribute it,
+  and ship the fix in your own plugins and fix collections, as long as you keep the `NOTICE` file with it and credit
+  "FaceMorphLock Fix by Dopem" with a link to https://github.com/Dopem00/FaceMorphLock-Fix.
 - Built on [CommonLibSSE-NG](https://github.com/alandtse/CommonLibVR) (MIT), [Xbyak](https://github.com/herumi/xbyak)
   (BSD-3), [spdlog](https://github.com/gabime/spdlog) (MIT).
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) by meh321.
