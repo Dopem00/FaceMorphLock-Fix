@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.1
+
+- SE 1.5.97: the fix now applies. A player's log showed that SE compiles the vertex check as `setae cl / test cl,cl /
+  jz` (jz at `+0x85`) where AE has one `jb` (`+0x80`); 1.1.0 looked only for the AE shape and logged "not applied
+  (bytes differ)". The `jz` is taken in the same case (the morph has more vertices than the head mesh) and skips the
+  unlock the same way, so it now goes to the same cave: unlock the shape, then the same epilogue. Everything else in the
+  function matched AE at the same offsets. Patched only on an exact match, as before; not tested in game yet.
+- VR 1.4.15: accepts either shape of the check (AE's `jb` or SE's `setae` + `jz`), with the vertex count at
+  `[rdi+0x19A]`. Still needs a player's log.
+- AE: unchanged (same check, same bytes written, same log lines).
+- The byte check is in `src/Pattern.h`, with a unit test (`tests/match_test.cpp`) that runs it on the SE dump and on
+  the AE 1.7.104 code.
+- Builds carry no machine paths: source paths are relative (`/d1trimfile`) and the DLL names only `FaceMorphLockFix.pdb`
+  (`/PDBALTPATH:%_PDB%`).
+
 ## 1.1.0
 
 - SE 1.5.97 and VR 1.4.15 support, in the same DLL as AE. Needs a player's log to confirm: the SE and VR code was not

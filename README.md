@@ -87,12 +87,31 @@ jmp 26917+0x4A5            ; the same epilogue as before
 Only `rax` and `rcx` are changed, and the epilogue needs neither. The stack is 16-byte aligned at that point, so the call
 follows the Windows x64 ABI. Nothing else in the game is changed.
 
+### On SE 1.5.97 (from 1.1.1)
+
+A player sent us the code of SE ID 26342 (thank you, Enzio991102). It is the same function at the same offsets (lock at
+`+0x57`, unlock at `+0x472`, epilogue at `+0x4A5`, the same frame) except the check, which SE compiles as a bool:
+
+```
++0x7E  cmp ecx,ebx
++0x80  setae cl                       ; cl = shape >= morph
++0x83  test cl,cl
++0x85  jz +0x4A5                      ; morph bigger than shape -> epilogue, NO unlock   <-- the same bug
++0x8B  mov ebp,[r14+0x2C]             ; first instruction after the check; rdi is first changed at +0x8F
+```
+
+On SE the plugin points that `jz` at `+0x85` to the same cave. At the `jz`, `rdi` still holds the shape, the stack is the
+same as at AE's `jb`, and nothing after it reads the flags or `cl`. The objects the game destroys before the epilogue
+(`[rsp+0x38]` at `+0x49B`, `[rsp+0x28]` at `+0x490`) are built after `+0x8B`, so the game skips those destructors on this
+path too, as before. 1.1.0 looked for AE's `jb` on SE and logged `not applied (bytes differ)` there.
+
 ### Safety
 
 Before writing anything, the plugin checks:
 
 - the lock block (`+0x57`) and that its call goes to ID 70950;
-- the vertex check (`+0x6A` ... `+0x81`) and that the `jb` goes to `+0x4A5`;
+- the vertex check (`+0x6A` ... `+0x81`) and that the `jb` goes to `+0x4A5` (SE: `+0x6A` ... `+0x86`, with
+  `setae cl / test cl,cl` and the `jz` at `+0x85`);
 - the normal unlock block (`+0x472`) and that its call goes to ID 70952;
 - the epilogue bytes at `+0x4A5`.
 
@@ -106,8 +125,8 @@ the bytes it read just before.
 |---|---|
 | 1.7.104 | Verified: the bytes were checked against the game's code, and the fix was tested in game (a freeze that happened 3 times in 3 tries did not happen in 4 tries) |
 | Other AE builds (1.6.x, other 1.7.x) | Byte-check guarded: patched only if every byte matches, otherwise "not applied" |
-| SE 1.5.97 | Needs a player's log to confirm. Patched only if the code matches the AE pattern byte for byte; otherwise it logs "not applied" plus the function's bytes |
-| VR 1.4.15 | Needs a player's log to confirm. Same as SE, with the vertex count read at `[rdi+0x19A]` (VR's BSTriShape data sits 0x40 later) |
+| SE 1.5.97 | From 1.1.1: the pattern is the code a player's 1.5.97 log showed us (the check as `setae` + `jz`). Patched only on an exact match; not tested in game yet, so a log that says `applied` is still welcome |
+| VR 1.4.15 | Needs a player's log to confirm. Patched only if the code matches the AE or the SE shape of the check byte for byte, with the vertex count read at `[rdi+0x19A]` (VR's BSTriShape data sits 0x40 later); otherwise it logs "not applied" plus the function's bytes |
 
 SE and VR IDs (from 1.1.0):
 
@@ -122,7 +141,8 @@ Sources: meh321's SE-to-AE address match (`se-ae-attempted-match.csv` in
 AE 1.6.318 `0x1403EE300` (ID 26917) and the two lock functions to 70950 / 70952. The SE and VR functions are `0x4D0`
 bytes long, like AE's. The VR addresses come from the same repo's `addrlib.csv`, the source of the VR Address Library.
 The SE and VR code bytes have not been seen by us. That is why the plugin checks the full pattern first and, on a
-mismatch, writes the whole function to its log.
+mismatch, writes the whole function to its log. (From 1.1.1: the SE bytes have now been seen, from a player's log; the
+VR bytes not yet.)
 
 If you play on SE or VR, please send us your `FaceMorphLockFix.log` (GitHub issue or Nexus comment), whether it says
 `applied` or `not applied`.
@@ -135,7 +155,8 @@ If you play on SE or VR, please send us your `FaceMorphLockFix.log` (GitHub issu
 - `not applied (bytes differ): ...`: your game's code is different. Nothing was changed. The lines after it, from
   `code dump for the author` to `code dump end`, are the function's bytes: please send them to us.
 - `SE runtime: ...` / `VR runtime: ...` and `... the code matched the expected pattern byte for byte`: you are on a
-  runtime we could not test yet, and the fix applied. Please tell us.
+  runtime we could not test yet, and the fix applied. Please tell us. On SE 1.5.97, 1.1.1 should log
+  `applied: ID 26342 +0x85 ...` and `... byte for byte (setae+jz at +0x85) ...`.
 - `not applied: ... another plugin has patched this spot`: another fix is already there. Nothing was changed.
 - `leak path taken N time(s) since the game started`: written on new game, load and save. Each time is one place where
   the game would have left a face locked. A number above 0 means a head part's `.tri` does not match its mesh. The plugin

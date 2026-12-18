@@ -1,7 +1,7 @@
 # Face Morph Lock Fix - SKSE plugin for Skyrim Special Edition (AE 1.6.x / 1.7.x, SE 1.5.97) and Skyrim VR 1.4.15, one DLL.
 # Builds against a CommonLibSSE-NG checkout (alandtse/CommonLibVR, 12.1 or newer, which reads Address Library format 5).
 cmake_minimum_required(VERSION 3.24.0)
-project(FaceMorphLockFix VERSION 1.1.0 LANGUAGES CXX)
+project(FaceMorphLockFix VERSION 1.1.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -31,3 +31,7 @@ target_compile_definitions(FaceMorphLockFix PRIVATE SKSE_SUPPORT_XBYAK _SILENCE_
 target_compile_options(FaceMorphLockFix PRIVATE /permissive- /Zc:preprocessor /EHsc /utf-8 /W4 /external:W0 /wd4068 /wd4201 /wd4251 /wd4275 /Zi)
 # ship a .pdb so crash loggers can name our frames
 target_link_options(FaceMorphLockFix PRIVATE /DEBUG /OPT:REF /OPT:ICF)
+# no build machine paths in the DLL or the .pdb: source paths relative to the checkout, only the .pdb's file name in the DLL
+file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}/" FML_SOURCE_DIR)
+target_compile_options(FaceMorphLockFix PRIVATE "/d1trimfile:${FML_SOURCE_DIR}")
+target_link_options(FaceMorphLockFix PRIVATE "/PDBALTPATH:%_PDB%")

@@ -1,6 +1,7 @@
 // FaceMorphLock Fix - Copyright (C) 2026 Dopem - https://github.com/Dopem00/FaceMorphLock-Fix
 // SPDX-License-Identifier: GPL-3.0-or-later (see LICENSE and NOTICE; credit "FaceMorphLock Fix by Dopem" must be kept)
 #include "PCH.h"
+#include "Pattern.h"
 
 // Face Morph Lock Fix.
 //
@@ -23,58 +24,39 @@
 // The pattern is the AE one at the same offsets; on VR the BSTriShape runtime data sits 0x40 further (CommonLibVR
 // BSTriShape.h: 0x158 / 0x198), so the vertex count read is [rdi+0x19A]. On a mismatch the whole function is written
 // to the log so a player can send it to us.
+//
+// 1.1.1: a player's dump of SE 1.5.97 shows the same function as AE 1.7.104 at the same offsets (lock +0x57, unlock
+// +0x472, epilogue +0x4A5), except the check: `cmp ecx,ebx / setae cl / test cl,cl / jz epilogue` (jz at +0x85) where
+// AE has `cmp ecx,ebx / jb epilogue` (+0x80). The jz is taken when the shape has fewer vertices than the morph and
+// skips the unlock the same way. SE repoints that jz to the same cave. VR tries both shapes (its code is not seen yet).
 
 namespace
 {
 	struct Target
 	{
-		std::string_view runtime;
-		std::uint64_t    applyFaceMorphID;
-		std::uint64_t    lockDynamicDataID;
-		std::uint64_t    unlockDynamicDataID;
-		std::uint32_t    vertexCountOffset;  // BSTriShape vertex count, read by movzx ecx,word [rdi+disp32]
-		bool             tested;
+		std::string_view                     runtime;
+		std::uint64_t                        applyFaceMorphID;
+		std::uint64_t                        lockDynamicDataID;
+		std::uint64_t                        unlockDynamicDataID;
+		std::uint32_t                        vertexCountOffset;  // BSTriShape vertex count, read by movzx ecx,word [rdi+disp32]
+		std::span<const fml::CheckForm>      forms;              // shapes of the early exit this runtime may have
+		std::string_view                     untested;           // logged on load when not tested in game, empty when tested
 	};
+
+	constexpr std::array kAEForms{ fml::kFormJb };
+	constexpr std::array kSEForms{ fml::kFormSetaeJz };
+	// VR code not seen yet: either shape, with the vertex count 0x40 later
+	constexpr std::array kVRForms{ fml::kFormJb, fml::kFormSetaeJz };
 
 	// AE (1.6.x / 1.7.x) Address Library IDs
-	constexpr Target kAE{ "AE"sv, 26917, 70950, 70952, 0x15A, true };
+	constexpr Target kAE{ "AE"sv, 26917, 70950, 70952, 0x15A, kAEForms, ""sv };
 	// SE 1.5.97 IDs; the VR Address Library maps the same IDs on VR 1.4.15
-	constexpr Target kSE{ "SE"sv, 26342, 69566, 69568, 0x15A, false };
-	constexpr Target kVR{ "VR"sv, 26342, 69566, 69568, 0x19A, false };
+	constexpr Target kSE{ "SE"sv, 26342, 69566, 69568, 0x15A, kSEForms,
+		"SE runtime: the code pattern for it comes from a player's code dump of 1.5.97 and is not tested in game yet; patched only on an exact match"sv };
+	constexpr Target kVR{ "VR"sv, 26342, 69566, 69568, 0x19A, kVRForms,
+		"VR runtime: the IDs and code bytes for it come from public address data and are not tested in game yet; patched only on an exact match"sv };
 
-	constexpr std::size_t kFunctionSize = 0x4D0;  // AE 1.6.318, SE 1.5.97 and VR 1.4.15 alike
-
-	// offsets inside ID 26917, read from the 1.7.104 code; any other AE build is patched only if every byte below matches
-	constexpr std::size_t kLockBlock = 0x57;     // mov rdi,rax / mov [rsp+0xA8],rax / mov rcx,rax / call LockDynamicData
-	constexpr std::size_t kLockCall = 0x65;      // E8 rel32 -> 70950
-	constexpr std::size_t kCheckBlock = 0x6A;    // ... movzx ecx,word [rdi+0x15A] / cmp ecx,ebx / jb
-	constexpr std::size_t kJb = 0x80;            // 0F 82 rel32 -> epilogue
-	constexpr std::size_t kUnlockBlock = 0x472;  // mov rcx,[rsp+0xA8] / call UnlockDynamicData
-	constexpr std::size_t kUnlockCall = 0x47A;   // E8 rel32 -> 70952
-	constexpr std::size_t kEpilogue = 0x4A5;     // mov rbx,[rsp+0xA0] ... ret
-
-	// rdi = the BSDynamicTriShape (locked at +0x65, read at +0x77, not changed in between)
-	constexpr std::array<std::uint8_t, 15> kLockBytes{
-		0x48, 0x8B, 0xF8,                                // mov rdi,rax
-		0x48, 0x89, 0x84, 0x24, 0xA8, 0x00, 0x00, 0x00,  // mov [rsp+0xA8],rax
-		0x48, 0x8B, 0xC8,                                // mov rcx,rax
-		0xE8                                             // call LockDynamicData
-	};
-	constexpr std::array<std::uint8_t, 24> kCheckBytes{
-		0x4C, 0x8B, 0xE0,                          // mov r12,rax
-		0xF3, 0x41, 0x0F, 0x59, 0x76, 0x28,        // mulss xmm6,[r14+0x28]
-		0x41, 0x8B, 0x5E, 0x30,                    // mov ebx,[r14+0x30]       morph vertex count
-		0x0F, 0xB7, 0x8F, 0x5A, 0x01, 0x00, 0x00,  // movzx ecx,word [rdi+0x15A] shape vertex count
-		0x3B, 0xCB,                                // cmp ecx,ebx
-		0x0F, 0x82                                 // jb epilogue
-	};
-	constexpr std::array<std::uint8_t, 9> kUnlockBytes{
-		0x48, 0x8B, 0x8C, 0x24, 0xA8, 0x00, 0x00, 0x00,  // mov rcx,[rsp+0xA8]
-		0xE8                                             // call UnlockDynamicData
-	};
-	constexpr std::array<std::uint8_t, 8> kEpilogueBytes{
-		0x48, 0x8B, 0x9C, 0x24, 0xA0, 0x00, 0x00, 0x00  // mov rbx,[rsp+0xA0]
-	};
+	using fml::kFunctionSize;
 
 	// times the leak path was taken (and unlocked) since the game started; written by the cave with lock inc
 	std::atomic<std::uint64_t> g_unlocks{ 0 };
@@ -95,29 +77,13 @@ namespace
 		spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%l] %v");
 	}
 
-	bool BytesAt(std::uintptr_t a_addr, const std::uint8_t* a_bytes, std::size_t a_count)
-	{
-		return std::memcmp(reinterpret_cast<const void*>(a_addr), a_bytes, a_count) == 0;
-	}
-
-	template <std::size_t N>
-	bool BytesAt(std::uintptr_t a_addr, const std::array<std::uint8_t, N>& a_bytes)
-	{
-		return BytesAt(a_addr, a_bytes.data(), N);
-	}
-
-	// target of a call (E8) or jcc (0F 8x) whose rel32 ends at a_next
-	std::uintptr_t RelTarget(std::uintptr_t a_rel32, std::uintptr_t a_next)
-	{
-		return a_next + *reinterpret_cast<const std::int32_t*>(a_rel32);
-	}
-
 	struct UnlockCave : Xbyak::CodeGenerator
 	{
 		UnlockCave(std::uintptr_t a_counter, std::uintptr_t a_unlock, std::uintptr_t a_epilogue)
 		{
 			// rax and rcx are free here: the epilogue restores only callee-saved registers and returns nothing.
 			// rsp is 16-byte aligned at this point of 26917 (7 pushes + sub rsp,0x60), so the call keeps the ABI.
+			// The same holds at SE's jz: same frame, rdi still the shape, the flags and cl are not read after it.
 			mov(rax, a_counter);
 			lock();
 			inc(qword[rax]);
@@ -154,36 +120,28 @@ namespace
 		logger::info("Skyrim {}", ver.string("."sv));
 
 		const Target& target = REL::Module::IsVR() ? kVR : REL::Module::IsAE() ? kAE : kSE;
-		if (!target.tested) {
-			logger::info("{} runtime: the IDs and code bytes for it come from public address data and are not tested in game yet; patched only on an exact match", target.runtime);
+		if (!target.untested.empty()) {
+			logger::info("{}", target.untested);
 		}
 
 		const auto func = REL::ID(target.applyFaceMorphID).address();
 		const auto lockFn = REL::ID(target.lockDynamicDataID).address();
 		const auto unlockFn = REL::ID(target.unlockDynamicDataID).address();
-		const auto jb = func + kJb;
-		const auto epilogue = func + kEpilogue;
-		const auto jbTarget = RelTarget(jb + 2, jb + 6);
+		const auto epilogue = func + fml::kEpilogue;
+		const auto bytes = reinterpret_cast<const std::uint8_t*>(func);
 
-		auto checkBytes = kCheckBytes;
-		std::memcpy(checkBytes.data() + 16, &target.vertexCountOffset, sizeof(target.vertexCountOffset));
+		const auto [form, match] = fml::MatchAny(bytes, func, lockFn, unlockFn, target.vertexCountOffset, target.forms);
+		const auto jb = func + form->jcc;
 
-		if (BytesAt(func + kCheckBlock, checkBytes) && jbTarget != epilogue &&
-			(jbTarget < func || jbTarget >= func + kFunctionSize)) {
+		if (match.foreign) {
 			logger::warn("not applied: the early exit in ID {} already jumps out of the function (0x{:X}); another plugin has patched this spot",
-				target.applyFaceMorphID, jbTarget);
+				target.applyFaceMorphID, match.jccTarget);
 			return;
 		}
 
-		const bool lockOk = BytesAt(func + kLockBlock, kLockBytes) && RelTarget(func + kLockCall + 1, func + kLockCall + 5) == lockFn;
-		const bool checkOk = BytesAt(func + kCheckBlock, checkBytes) && jbTarget == epilogue;
-		const bool unlockOk = BytesAt(func + kUnlockBlock, kUnlockBytes) && RelTarget(func + kUnlockCall + 1, func + kUnlockCall + 5) == unlockFn;
-		// the epilogue reads rbx back from the caller's home slot at rsp+0xA0, so the frame is 0x98 bytes and rsp is
-		// 16-byte aligned in the cave below
-		const bool epilogueOk = BytesAt(epilogue, kEpilogueBytes);
-		if (!lockOk || !checkOk || !unlockOk || !epilogueOk) {
+		if (!match.ok()) {
 			logger::warn("not applied (bytes differ): ID {} at 0x{:X} is not the expected code (lock {}, check {}, unlock {}, epilogue {}), nothing patched",
-				target.applyFaceMorphID, func, lockOk, checkOk, unlockOk, epilogueOk);
+				target.applyFaceMorphID, func, match.lockOk, match.checkOk, match.unlockOk, match.epilogueOk);
 			LogCode(target, func, lockFn, unlockFn);
 			return;
 		}
@@ -203,9 +161,7 @@ namespace
 
 		std::array<std::uint8_t, 6> expected{};
 		std::memcpy(expected.data(), reinterpret_cast<const void*>(jb), expected.size());
-		std::array<std::uint8_t, 6> patch{ 0x0F, 0x82 };
-		const auto                  rel32 = static_cast<std::int32_t>(rel);
-		std::memcpy(patch.data() + 2, &rel32, sizeof(rel32));
+		const auto patch = fml::JccTo(bytes, form->jcc, static_cast<std::int32_t>(rel));
 		if (!REL::safe_write(jb, patch.data(), patch.size(), expected)) {
 			logger::warn("not applied: the write check at 0x{:X} failed, nothing patched", jb);
 			return;
@@ -213,10 +169,10 @@ namespace
 
 		g_applied = true;
 		logger::info("applied: ID {} +0x{:X} (early exit when the face morph has more vertices than the head mesh) now unlocks the shape first; cave at 0x{:X}",
-			target.applyFaceMorphID, kJb, cave);
-		if (!target.tested) {
-			logger::info("{} {}: the code matched the expected pattern byte for byte; please tell the author (GitHub or Nexus) that it applied on your runtime",
-				target.runtime, ver.string("."sv));
+			target.applyFaceMorphID, form->jcc, cave);
+		if (!target.untested.empty()) {
+			logger::info("{} {}: the code matched the expected pattern byte for byte ({} at +0x{:X}); please tell the author (GitHub or Nexus) that it applied on your runtime",
+				target.runtime, ver.string("."sv), form->name, form->jcc);
 		}
 	}
 
