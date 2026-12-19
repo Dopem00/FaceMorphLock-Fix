@@ -125,8 +125,8 @@ the bytes it read just before.
 |---|---|
 | 1.7.104 | Verified: the bytes were checked against the game's code, and the fix was tested in game (a freeze that happened 3 times in 3 tries did not happen in 4 tries) |
 | Other AE builds (1.6.x, other 1.7.x) | Byte-check guarded: patched only if every byte matches, otherwise "not applied" |
-| SE 1.5.97 | From 1.1.1: the pattern is the code a player's 1.5.97 log showed us (the check as `setae` + `jz`). Patched only on an exact match; not tested in game yet, so a log that says `applied` is still welcome |
-| VR 1.4.15 | From 1.1.1 it loads (1.1.0 stopped the game on load, see "On VR 1.4.15" below). Needs a player's log to confirm. Patched only if the code matches the AE or the SE shape of the check byte for byte, with the vertex count read at `[rdi+0x19A]` (VR's BSTriShape data sits 0x40 later); otherwise it logs "not applied" plus the function's bytes |
+| SE 1.5.97 | From 1.1.1: the pattern is the code a player's 1.5.97 log showed us (the check as `setae` + `jz`). Patched only on an exact match. Tested in game by a player: 1.1.1 logged `applied: ID 26342 +0x85` (byte-for-byte match) and the game ran fine (thanks, Enzio991102) |
+| VR 1.4.15 | From 1.1.1 it loads (1.1.0 stopped the game on load, see "On VR 1.4.15" below). Tested in game by a player: 1.1.1 logged `applied: offset 0x3E5D80 +0x85` and the code matched the expected pattern byte for byte (thanks, ITSCOMING). Patched only if the code matches the AE or the SE shape of the check byte for byte, with the vertex count read at `[rdi+0x19A]` (VR's BSTriShape data sits 0x40 later); otherwise it logs "not applied" plus the function's bytes |
 
 SE IDs (from 1.1.0) and VR offsets (from 1.1.1):
 
@@ -141,13 +141,12 @@ Sources: meh321's SE-to-AE address match (`se-ae-attempted-match.csv` in
 AE 1.6.318 `0x1403EE300` (ID 26917) and the two lock functions to 70950 / 70952. The SE and VR functions are `0x4D0`
 bytes long, like AE's. The VR addresses come from the same repo's `addrlib.csv`, the source of the VR Address Library.
 The SE and VR code bytes have not been seen by us. That is why the plugin checks the full pattern first and, on a
-mismatch, writes the whole function to its log. (From 1.1.1: the SE bytes have now been seen, from a player's log; the
-VR bytes not yet.)
+mismatch, writes the whole function to its log. (From 1.1.1: the SE and VR bytes have now been seen in players' logs, and both matched.)
 
 ### On VR 1.4.15 (from 1.1.1)
 
 1.1.0 did not load on VR. SKSEVR showed `REL\IDDB.cpp(31): Failed to find the id within
-the address library; 26342` and the game stopped (thank you to the VR player who reported it). The reason: SE ID 26342
+the address library; 26342` and the game stopped (thank you to ITSCOMING, who reported it). The reason: SE ID 26342
 is in the VR Address Library's match list (`addrlib.csv`, row `0x1403e5d80,0x1403d6410,26342`) but not in the curated
 database the VR Address Library mod ships (`database.csv`). The two lock functions are in both.
 
@@ -157,7 +156,7 @@ directly: `+0x3E5D80` (face morph), `+0xCB8770` (lock), `+0xCB87D0` (unlock), fr
 VR has only one build, so fixed offsets cannot go stale, and on VR the plugin has no ID that could be missing. On another VR version it
 logs `not applied` and does nothing. The byte check is the same as everywhere: the lock call must go to `+0xCB8770`, the
 normal unlock call to `+0xCB87D0`, and the check must jump to the function's own epilogue, or nothing is written and
-the function's bytes go to the log. The VR code has still not been tested in game.
+the function's bytes go to the log. Tested in game on VR 1.4.15 by ITSCOMING (19 Dec 2026): `applied: offset 0x3E5D80 +0x85`, the pattern matched byte for byte.
 
 On every runtime, the plugin now looks its Address Library IDs up in the loaded table before it uses them. An ID that
 is missing, or a missing Address Library file, is one `not applied` line in the log, never a load error.
@@ -225,3 +224,8 @@ Run it from a "x64 Native Tools Command Prompt for VS 2022". The DLL and PDB end
   licence texts are in `THIRD-PARTY-NOTICES.txt`.
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) by meh321.
 - Found with a hang dump read by hand. Thanks to everyone who wrote hang and crash loggers.
+
+## Thanks
+
+- ITSCOMING: reported the VR load error and tested 1.1.1 on Skyrim VR 1.4.15 (applied).
+- Enzio991102: posted the SE 1.5.97 code dump the SE pattern is built from, and tested 1.1.1 on SE 1.5.97 (applied).
