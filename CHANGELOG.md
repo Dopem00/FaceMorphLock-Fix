@@ -2,6 +2,13 @@
 
 ## 1.1.1
 
+- VR 1.4.15: the plugin loads again. 1.1.0 stopped the game on load with `Failed to find the id within the address
+  library; 26342`: SE ID 26342 is in the VR Address Library's match list (`addrlib.csv`) but not in the database it
+  ships (`database.csv`). On VR the plugin now uses the fixed offsets of the three functions in `SkyrimVR.exe` 1.4.15
+  (`+0x3E5D80` face morph, `+0xCB8770` lock, `+0xCB87D0` unlock, the `addrlib.csv` rows for SE 26342 / 69566 / 69568)
+  and reads no Address Library. Same byte check as before; still not tested in game.
+- All runtimes: Address Library IDs are looked up in the loaded table before use. A missing ID or a missing Address
+  Library file is one `not applied` line in the log instead of a load error.
 - SE 1.5.97: the fix now applies. A player's log showed that SE compiles the vertex check as `setae cl / test cl,cl /
   jz` (jz at `+0x85`) where AE has one `jb` (`+0x80`); 1.1.0 looked only for the AE shape and logged "not applied
   (bytes differ)". The `jz` is taken in the same case (the morph has more vertices than the head mesh) and skips the
