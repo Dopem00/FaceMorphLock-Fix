@@ -191,14 +191,21 @@ FaceGen head, in the plugin that last changed them. Each save and load also logs
 hit the bug.
 
 On screen: `FaceMorphLock Fix: <Name>'s face data doesn't match the head (<place>). See the log.`, at most once per NPC
-per game session. Switch it off, or allow more, in `Data/SKSE/Plugins/FaceMorphLockFix.ini` (shipped with the plugin;
-optional, a missing file or line means the default):
+per game session. Switch it off, or allow more, with an optional `Data/SKSE/Plugins/FaceMorphLockFix.ini`. From 1.2.1
+the download has no ini, so a mod manager update never overwrites your edit; without the file the defaults apply. To
+change a setting, make the file yourself (with a mod manager: put it in its own small mod, or in MO2's overwrite
+folder) with these lines:
 
 ```ini
 [Notice]
 bNotify=true        ; the on-screen notice (the log is always written)
 iNotifyPerNpc=1     ; notices per NPC per game session, one per head part, up to this many; 0 = none
 ```
+
+`bNotify`: `true`/`1` shows the notice, `false`/`0` turns it off. `iNotifyPerNpc`: a whole number, 0 or more. A
+missing key, or a value not understood, keeps the default (`true`, `1`). Case, spaces, `[Section]` lines and `;`/`#`
+comments do not matter. The log names the NPC either way. The same text is in the repo as `FaceMorphLockFix.ini`.
+If you edited the 1.2.0 ini (which was in the download), move your copy into its own small mod before you update.
 
 How the NPC is found: at the jump, `rdi` holds the head part shape, the one passed to the lock call (`+0x57`:
 `mov rdi,rax` ... `call 70950`; before it, `+0x4E`: `rax = rdx->AsDynamicTriShape()`, vfunc `0x0C`, seen in the AE
@@ -233,7 +240,8 @@ same safe way as the fix's own; if one is missing, only that detail is left out.
   handles it, but that NPC may miss some expressions (that part is not changed). From 1.2.0 the lines after it say how
   many times for each NPC and head part.
 - `face data mismatch #N: ...` (from 1.2.0): which NPC, where, and which head part; see "Which NPC".
-- `notice: bNotify=... iNotifyPerNpc=...`: the notice settings in use.
+- `notice: bNotify=... iNotifyPerNpc=...`: the notice settings in use, from your `FaceMorphLockFix.ini` or, without
+  one, the defaults.
 
 ## Install
 
@@ -243,9 +251,10 @@ plugin does not read the [VR Address Library for SKSEVR](https://www.nexusmods.c
 (most VR setups have it for other plugins; it does no harm).
 
 Get it from [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/203632) or the
-[GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases). Install with your mod manager, or copy `SKSE/Plugins/FaceMorphLockFix.dll` (and, optional, `FaceMorphLockFix.ini`) into `Data/SKSE/Plugins/`. It has no
-`.esp`; `SKSE/Plugins/FaceMorphLockFix.ini` (from 1.2.0) only sets the on-screen notice. It is safe to add or remove at
-any time, because it writes nothing into saves.
+[GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases). Install with your mod manager, or copy `SKSE/Plugins/FaceMorphLockFix.dll` into `Data/SKSE/Plugins/`. It has no
+`.esp`. The optional `SKSE/Plugins/FaceMorphLockFix.ini` only sets the on-screen notice; from 1.2.1 it is not in the
+download, you make it yourself (see "Which NPC"). It is safe to add or remove at any time, because it writes nothing
+into saves.
 
 ## Building from source
 

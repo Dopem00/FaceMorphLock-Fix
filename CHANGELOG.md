@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1
+
+- `FaceMorphLockFix.ini` is no longer in the download, so a mod manager update never overwrites your settings. Without
+  it the defaults apply (notice on, one per NPC per game session), as before. To change a setting, make the file
+  yourself; the README ("Which NPC") has its text and rules, and the repo keeps it as `FaceMorphLockFix.ini`.
+- If you edited the 1.2.0 ini, keep your copy: move it into its own small mod (or MO2's overwrite folder) before you
+  update, because updating with "Replace" removes the old mod folder and the ini in it.
+- The `no FaceMorphLockFix.ini` log line now says the file is optional and not in the download. The README, LICENSE,
+  NOTICE and THIRD-PARTY-NOTICES now sit in `SKSE/Plugins/FaceMorphLockFix/` in the zip (as in Dopem's other fixes),
+  not at the root of `Data`. No change to the fix or the notice.
+
 ## 1.2.0
 
 - New: the plugin says which NPC it stepped in for (idea: Afeiteng). Each time the fix takes the leak path for a new

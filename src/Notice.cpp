@@ -307,7 +307,7 @@ namespace fml::notice
 				g_settings = ReadSettings(in);
 			}
 			logger::info("notice: bNotify={} iNotifyPerNpc={} ({}); the log line is always written", g_settings.notify, g_settings.notifyPerNpc,
-				found ? "FaceMorphLockFix.ini"sv : "no FaceMorphLockFix.ini, defaults"sv);
+				found ? "FaceMorphLockFix.ini"sv : "no FaceMorphLockFix.ini (optional, not in the download; see the README), defaults"sv);
 		}
 	}
 

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later (see LICENSE and NOTICE; credit "FaceMorphLock Fix by Dopem" must be kept)
 #pragma once
 // Data/SKSE/Plugins/FaceMorphLockFix.ini, kept free of CommonLib so tests/settings_test.cpp can read it. The file is
-// optional: missing, or a key missing or not understood, means the default.
+// optional and not in the download (a mod manager update would overwrite a player's edit): missing, or a key missing or
+// not understood, means the default. The repo's FaceMorphLockFix.ini is the sample the README points to.
 #include <algorithm>
 #include <cctype>
 #include <charconv>

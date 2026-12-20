@@ -6,6 +6,8 @@
 #include "../src/Settings.h"
 
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <sstream>
 #include <string>
 
@@ -58,6 +60,13 @@ int main()
 	{
 		const auto s = Read("bNotify=FALSE\nbNotify=true\n");
 		Expect(s.notify, "the last line wins");
+	}
+	// the repo's sample ini (not in the download since 1.2.1): the defaults, so copying it changes nothing
+	{
+		std::ifstream in(std::filesystem::path(__FILE__).parent_path() / ".." / "FaceMorphLockFix.ini");
+		Expect(static_cast<bool>(in), "the sample ini is there");
+		const auto s = fml::ReadSettings(in);
+		Expect(s.notify && s.notifyPerNpc == 1, "the sample ini: bNotify=true, iNotifyPerNpc=1");
 	}
 	std::printf("%d passed, %d failed\n", g_passed, g_failed);
 	return g_failed == 0 ? 0 : 1;
