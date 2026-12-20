@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.0
+
+- New: the plugin says which NPC it stepped in for (idea: Afeiteng). Each time the fix takes the leak path for a new
+  NPC and head part, `FaceMorphLockFix.log` names the NPC (display name, reference and base FormID), the cell, the
+  location and position, the head part shape and its vertex counts (mesh vs morph), the head part (EditorID, type,
+  mesh, `.tri` files, the plugin it comes from and the last plugin that edits it), the NPC record's plugins, its FaceGen
+  head path, and the plugin that placed the reference. Once per NPC and head part per game session.
+- New: an on-screen notice, `FaceMorphLock Fix: <Name>'s face data doesn't match the head (<place>). See the log.`, at
+  most once per NPC per game session.
+- New: `SKSE/Plugins/FaceMorphLockFix.ini` (optional): `bNotify=true` (the notice; the log is always written) and
+  `iNotifyPerNpc=1`. Missing file or line = the default.
+- The save / load count line is followed by the count for each NPC and head part.
+- The fix is unchanged: the same jump on the same runtimes (AE `+0x80`, SE / VR `+0x85` or `+0x80`), the same byte
+  check, the same unlock. The cave then calls the plugin's recorder with the shape and the morph's vertex count, which
+  reads a few fields and leaves the rest to the main thread (SKSE task). The three game functions the notice uses are
+  looked up without the fatal path (AE 52933 / 19781 / 19812, SE 52050 / 19354 / 19385, VR fixed offsets); a missing
+  one only drops that detail.
+- Tests: `tests/settings_test.cpp` (the ini reader); `tests/lookup_test.cpp` also checks the notice IDs, and on VR
+  their offsets against the VR Address Library's `database.csv`.
+
 ## 1.1.1
 
 - VR 1.4.15: the plugin loads again. 1.1.0 stopped the game on load with `Failed to find the id within the address

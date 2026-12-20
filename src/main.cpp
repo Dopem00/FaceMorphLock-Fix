@@ -1,6 +1,7 @@
 // FaceMorphLock Fix - Copyright (C) 2026 Dopem - https://github.com/Dopem00/FaceMorphLock-Fix
 // SPDX-License-Identifier: GPL-3.0-or-later (see LICENSE and NOTICE; credit "FaceMorphLock Fix by Dopem" must be kept)
 #include "PCH.h"
+#include "Notice.h"
 #include "Pattern.h"
 #include "Targets.h"
 
@@ -35,6 +36,9 @@
 // is in the VR Address Library's match list (addrlib.csv) but not in the database it ships (database.csv). VR now uses
 // the three functions' fixed offsets (Targets.h), and on SE / AE every ID is looked up in the loaded table first: a
 // missing ID or address library file is one "not applied" line, never a load error.
+//
+// 1.2.0: the cave also tells Notice.cpp which NPC and head part the fix stepped in for (log + on-screen notice). The
+// jump site, the byte check and the unlock are the same as in 1.1.1.
 
 namespace
 {
@@ -62,16 +66,21 @@ namespace
 
 	struct UnlockCave : Xbyak::CodeGenerator
 	{
-		UnlockCave(std::uintptr_t a_counter, std::uintptr_t a_unlock, std::uintptr_t a_epilogue)
+		UnlockCave(std::uintptr_t a_counter, std::uintptr_t a_unlock, std::uintptr_t a_record, std::uintptr_t a_epilogue)
 		{
-			// rax and rcx are free here: the epilogue restores only callee-saved registers and returns nothing.
-			// rsp is 16-byte aligned at this point of 26917 (7 pushes + sub rsp,0x60), so the call keeps the ABI.
+			// The volatile registers are free here: the epilogue restores only callee-saved registers and returns nothing.
+			// rsp is 16-byte aligned at this point of 26917 (7 pushes + sub rsp,0x60), so the calls keep the ABI.
 			// The same holds at SE's jz: same frame, rdi still the shape, the flags and cl are not read after it.
 			mov(rax, a_counter);
 			lock();
 			inc(qword[rax]);
 			mov(rcx, rdi);
 			mov(rax, a_unlock);
+			call(rax);
+			// 1.2.0: notice::Record(shape, morph vertex count); rdi and ebx are callee-saved, so the unlock kept them
+			mov(rcx, rdi);
+			mov(edx, ebx);
+			mov(rax, a_record);
 			call(rax);
 			mov(rax, a_epilogue);
 			jmp(rax);
@@ -104,13 +113,21 @@ namespace
 		logger::warn("code dump end");
 	}
 
-	// the three functions' addresses, or nothing (with one log line) when they cannot be found; never ends the game
-	std::optional<std::array<std::uintptr_t, 3>> Resolve(const Target& a_target)
+	struct Addresses
+	{
+		std::array<std::uintptr_t, 3> fix;     // face morph, lock, unlock
+		std::array<std::uintptr_t, 3> notice;  // 0 for one not found: that part of the notice is off
+	};
+
+	// the three functions' addresses (and the notice's, 1.2.0), or nothing (with one log line) when the fix's cannot be
+	// found; never ends the game
+	std::optional<Addresses> Resolve(const Target& a_target)
 	{
 		const auto                         base = REL::Module::get().base();
-		const std::array<std::uint64_t, 3> wanted{ a_target.applyFaceMorph, a_target.lockDynamicData, a_target.unlockDynamicData };
+		const std::array<std::uint64_t, 6> wanted{ a_target.applyFaceMorph, a_target.lockDynamicData, a_target.unlockDynamicData,
+			a_target.notice[0], a_target.notice[1], a_target.notice[2] };
 		if (a_target.byOffset) {
-			return std::array{ base + wanted[0], base + wanted[1], base + wanted[2] };
+			return Addresses{ { base + wanted[0], base + wanted[1], base + wanted[2] }, { base + wanted[3], base + wanted[4], base + wanted[5] } };
 		}
 
 		// CommonLib ends the game when the address library file is missing; here that is one log line
@@ -126,13 +143,21 @@ namespace
 		// every (ID, offset) pair of the loaded address library; reading it never fails on a missing ID, REL::ID would
 		const REL::Offset2ID table;
 		const auto           found = fml::FindIDs(table, wanted);
-		for (std::size_t i = 0; i < wanted.size(); ++i) {
+		for (std::size_t i = 0; i < 3; ++i) {
 			if (found[i] == 0) {
 				logger::warn("not applied: Address Library ID {} is not in this game's address library, nothing patched", wanted[i]);
 				return std::nullopt;
 			}
 		}
-		return std::array{ base + found[0], base + found[1], base + found[2] };
+		Addresses addresses{ { base + found[0], base + found[1], base + found[2] }, {} };
+		for (std::size_t i = 3; i < wanted.size(); ++i) {
+			if (found[i] == 0) {
+				logger::info("notice: Address Library ID {} is not in this game's address library; the log has less detail", wanted[i]);
+			} else {
+				addresses.notice[i - 3] = base + found[i];
+			}
+		}
+		return addresses;
 	}
 
 	void Install()
@@ -153,7 +178,7 @@ namespace
 		if (!addresses) {
 			return;
 		}
-		const auto [func, lockFn, unlockFn] = *addresses;
+		const auto [func, lockFn, unlockFn] = addresses->fix;
 		const auto epilogue = func + fml::kEpilogue;
 		const auto bytes = reinterpret_cast<const std::uint8_t*>(func);
 
@@ -173,7 +198,8 @@ namespace
 			return;
 		}
 
-		UnlockCave code(reinterpret_cast<std::uintptr_t>(&g_unlocks), unlockFn, epilogue);
+		fml::notice::Init(target.vertexCountOffset, addresses->notice);
+		UnlockCave code(reinterpret_cast<std::uintptr_t>(&g_unlocks), unlockFn, reinterpret_cast<std::uintptr_t>(&fml::notice::Record), epilogue);
 		code.ready();
 		// the SKSE trampoline is executable memory within rel32 reach of the game
 		auto&      trampoline = SKSE::GetTrampoline();
@@ -209,6 +235,7 @@ namespace
 		if (g_applied && count != g_lastLogged) {
 			logger::info("leak path taken {} time(s) since the game started; each would have left a face locked", count);
 			g_lastLogged = count;
+			fml::notice::LogCounts();
 		}
 	}
 
@@ -228,7 +255,7 @@ namespace
 
 SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* a_skse)
 {
-	SKSE::Init(a_skse, { .log = false, .trampoline = true, .trampolineSize = 64 });
+	SKSE::Init(a_skse, { .log = false, .trampoline = true, .trampolineSize = 128 });
 	SetupLog();
 	logger::info("FaceMorphLockFix {} loading", SKSE::GetPluginVersion().string("."sv));
 	Install();

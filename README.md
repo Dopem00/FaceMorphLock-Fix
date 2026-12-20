@@ -24,6 +24,10 @@ NPC with the mismatched head part is nearby and talking or emoting.
 
 This plugin adds the missing unlock. The morph is still skipped, exactly as the game intends, and the mesh is unlocked.
 
+From 1.2.0 the plugin also tells you **which NPC** it stepped in for: the log names the NPC, where they are, the head
+part whose `.tri` does not match its mesh and the plugins behind both, and a notice shows on screen once per NPC
+(see "Which NPC" below; the idea is Afeiteng's).
+
 ## Technical write-up
 
 Address Library IDs are AE IDs (shared by 1.6.x and 1.7.x). The SE 1.5.97 IDs and the VR 1.4.15 offsets are in the
@@ -81,11 +85,15 @@ The plugin points that one `jb` at `+0x80` to a small piece of code in the SKSE 
 lock inc qword [counter]   ; how many times the leak path was taken (for the log)
 mov rcx, rdi               ; the shape that was locked at +0x65
 call 70952                 ; unlock it
+mov rcx, rdi               ; from 1.2.0: the shape
+mov edx, ebx               ; and the morph's vertex count
+call Record                ; note which NPC this was (see "Which NPC")
 jmp 26917+0x4A5            ; the same epilogue as before
 ```
 
-Only `rax` and `rcx` are changed, and the epilogue needs neither. The stack is 16-byte aligned at that point, so the call
-follows the Windows x64 ABI. Nothing else in the game is changed.
+Only volatile registers are changed (`rdi` and `ebx` are callee-saved, so the unlock keeps them), and the epilogue needs
+none of them. The stack is 16-byte aligned at that point, so the calls follow the Windows x64 ABI. Nothing else in the
+game is changed. The jump that is repointed, the byte check and the unlock are the same as in 1.1.1.
 
 ### On SE 1.5.97 (from 1.1.1)
 
@@ -164,6 +172,45 @@ is missing, or a missing Address Library file, is one `not applied` line in the 
 If you play on SE or VR, please send us your `FaceMorphLockFix.log` (GitHub issue or Nexus comment), whether it says
 `applied` or `not applied`.
 
+## Which NPC (from 1.2.0)
+
+When the fix steps in, `FaceMorphLockFix.log` gets lines like these, once per NPC and head part per game session:
+
+```
+face data mismatch #1: '<name>' (reference <FormID>, base <FormID> <EditorID>) in cell '<cell>' (<FormID> <EditorID>), location '<location>' (<FormID> <EditorID>), at <x> <y> <z>
+  head part shape '<head part EditorID>': the head mesh has <n> vertices, the morph <m>; the morph was skipped and the head unlocked (the face may miss some expressions)
+  head part <FormID> <EditorID> (hair, found in the NPC's head parts): from <plugin>, last edited by <plugin> (plugins: <first> > ... > <last>)
+  mesh 'meshes\<path>.nif'; tri files: race morph '<file>.tri', morph '<file>.tri', chargen '<file>.tri'
+  NPC record <FormID> <EditorID>: from <plugin>, last edited by <plugin> (plugins: <first> > ... > <last>)
+  FaceGen head (when the NPC uses one): meshes\actors\character\facegendata\facegeom\<plugin>\<FormID>.nif
+  reference placed by <plugin>
+```
+
+With that you can look at the head part's mesh and `.tri`, or at the NPC's
+FaceGen head, in the plugin that last changed them. Each save and load also logs how many times each NPC and head part
+hit the bug.
+
+On screen: `FaceMorphLock Fix: <Name>'s face data doesn't match the head (<place>). See the log.`, at most once per NPC
+per game session. Switch it off, or allow more, in `Data/SKSE/Plugins/FaceMorphLockFix.ini` (shipped with the plugin;
+optional, a missing file or line means the default):
+
+```ini
+[Notice]
+bNotify=true        ; the on-screen notice (the log is always written)
+iNotifyPerNpc=1     ; notices per NPC per game session, one per head part, up to this many; 0 = none
+```
+
+How the NPC is found: at the jump, `rdi` holds the head part shape, the one passed to the lock call (`+0x57`:
+`mov rdi,rax` ... `call 70950`; before it, `+0x4E`: `rax = rdx->AsDynamicTriShape()`, vfunc `0x0C`, seen in the AE
+and SE code), and `ebx` the morph's vertex count (`+0x73`: `mov ebx,[r14+0x30]`). The byte check covers both on every
+runtime before anything is patched. The shape hangs in the NPC's `BSFaceGenNiNode` under the NPC's
+3D root, whose user data is the NPC (`NiAVObject` `+0xF8` on SE / AE, `+0x110` on VR). The shape's name is its head
+part's EditorID. On the job thread the plugin only reads those fields and holds a reference on the NPC; names, place,
+head part and plugins are read on the main thread (an SKSE task). Anything that cannot be found is left out of the log
+line, never guessed. The three game functions this uses (the notice, the NPC's display name and current location: AE
+IDs 52933 / 19781 / 19812, SE 52050 / 19354 / 19385, VR `+0x908170` / `+0x2A78F0` / `+0x2AABF0`) are looked up the
+same safe way as the fix's own; if one is missing, only that detail is left out.
+
 ## Log
 
 `Documents/My Games/Skyrim Special Edition/SKSE/FaceMorphLockFix.log`
@@ -183,7 +230,10 @@ If you play on SE or VR, please send us your `FaceMorphLockFix.log` (GitHub issu
 - `not applied: ... another plugin has patched this spot`: another fix is already there. Nothing was changed.
 - `leak path taken N time(s) since the game started`: written on new game, load and save. Each time is one place where
   the game would have left a face locked. A number above 0 means a head part's `.tri` does not match its mesh. The plugin
-  handles it, but that NPC may miss some expressions (that part is not changed).
+  handles it, but that NPC may miss some expressions (that part is not changed). From 1.2.0 the lines after it say how
+  many times for each NPC and head part.
+- `face data mismatch #N: ...` (from 1.2.0): which NPC, where, and which head part; see "Which NPC".
+- `notice: bNotify=... iNotifyPerNpc=...`: the notice settings in use.
 
 ## Install
 
@@ -193,8 +243,9 @@ plugin does not read the [VR Address Library for SKSEVR](https://www.nexusmods.c
 (most VR setups have it for other plugins; it does no harm).
 
 Get it from [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/203632) or the
-[GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases). Install with your mod manager, or copy `SKSE/Plugins/FaceMorphLockFix.dll` into `Data/SKSE/Plugins/`. It has no
-`.esp` and no settings. It is safe to add or remove at any time, because it writes nothing into saves.
+[GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases). Install with your mod manager, or copy `SKSE/Plugins/FaceMorphLockFix.dll` (and, optional, `FaceMorphLockFix.ini`) into `Data/SKSE/Plugins/`. It has no
+`.esp`; `SKSE/Plugins/FaceMorphLockFix.ini` (from 1.2.0) only sets the on-screen notice. It is safe to add or remove at
+any time, because it writes nothing into saves.
 
 ## Building from source
 
@@ -229,3 +280,4 @@ Run it from a "x64 Native Tools Command Prompt for VS 2022". The DLL and PDB end
 
 - ITSCOMING: reported the VR load error and tested 1.1.1 on Skyrim VR 1.4.15 (applied).
 - Enzio991102: posted the SE 1.5.97 code dump the SE pattern is built from, and tested 1.1.1 on SE 1.5.97 (applied).
+- Afeiteng: the idea for 1.2.0, a notice and a log line that name the NPC and the place.

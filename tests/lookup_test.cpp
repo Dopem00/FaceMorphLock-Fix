@@ -79,6 +79,11 @@ int main(int a_argc, char** a_argv)
 		"VR: offsets 0x3E5D80 / 0xCB8770 / 0xCB87D0");
 	Expect(fml::kVR.vertexCountOffset == 0x19A && fml::kVR.forms.size() == 2, "VR: both shapes, vertex count +0x19A");
 	Expect(fml::kVRVersion == std::array<std::uint16_t, 4>{ 1, 4, 15, 0 }, "VR: offsets for 1.4.15.0");
+	// 1.2.0, the notice: DebugNotification, GetDisplayFullName, GetCurrentLocation (CommonLib RELOCATION_ID(SE, AE))
+	Expect(fml::kAE.notice == std::array<std::uint64_t, 3>{ 52933, 19781, 19812 }, "AE notice IDs 52933 / 19781 / 19812");
+	Expect(fml::kSE.notice == std::array<std::uint64_t, 3>{ 52050, 19354, 19385 }, "SE notice IDs 52050 / 19354 / 19385");
+	// database.csv: 52050,0x1408da3d0,0x140908170 / 19354,0x1402961f0,0x1402a78f0 / 19385,0x1402994f0,0x1402aabf0
+	Expect(fml::kVR.notice == std::array<std::uint64_t, 3>{ 0x908170, 0x2A78F0, 0x2AABF0 }, "VR notice offsets 0x908170 / 0x2A78F0 / 0x2AABF0");
 
 	// 2. the lookup: every ID found, with its offset
 	const std::vector<Entry> se{ { 26341, 0x3D6000 }, { 26342, 0x3D6410 }, { 69566, 0xC723C0 }, { 69568, 0xC72420 }, { 70000, 0xD00000 } };
@@ -116,6 +121,8 @@ int main(int a_argc, char** a_argv)
 		Expect(f[0] == 0, "database.csv has no 26342 (why 1.1.0 failed on VR and why VR now goes by offset)");
 		Expect(f[1] == fml::kVR.lockDynamicData, "database.csv: 69566 at the VR lock offset the plugin uses");
 		Expect(f[2] == fml::kVR.unlockDynamicData, "database.csv: 69568 at the VR unlock offset the plugin uses");
+		const auto n = fml::FindIDs(table, fml::kSE.notice);
+		Expect(n == fml::kVR.notice, "database.csv: 52050 / 19354 / 19385 at the VR notice offsets the plugin uses");
 	}
 
 	std::printf("%d passed, %d failed\n", g_passed, g_failed);
