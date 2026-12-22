@@ -248,7 +248,8 @@ same safe way as the fix's own; if one is missing, only that detail is left out.
 Requirements: [SKSE64](https://skse.silverlock.org/) and [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
 (AE version on AE, "All in one" on SE 1.5.97). On VR: [SKSEVR](https://skse.silverlock.org/). From 1.1.1 the
 plugin does not read the [VR Address Library for SKSEVR](https://www.nexusmods.com/skyrimspecialedition/mods/58101)
-(most VR setups have it for other plugins; it does no harm).
+(most VR setups have it for other plugins; it does no harm). The [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)
+(x64, the latest 2015-2022 version; most setups have it already): from 1.2.1 the plugin uses the shared C runtime.
 
 Get it from [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/203632) or the
 [GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases). Install with your mod manager, or copy `SKSE/Plugins/FaceMorphLockFix.dll` into `Data/SKSE/Plugins/`. It has no
@@ -265,7 +266,7 @@ Needs: Visual Studio 2022 (C++ desktop workload or Build Tools), CMake 3.24+, Ni
 set VCPKG_ROOT=C:\path\to\vcpkg
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
   -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake ^
-  -DVCPKG_TARGET_TRIPLET=x64-windows-static ^
+  -DVCPKG_TARGET_TRIPLET=x64-windows-static-md ^
   -DCOMMONLIB_PATH=C:\path\to\CommonLibVR
 cmake --build build --config Release
 ```

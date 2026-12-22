@@ -10,6 +10,10 @@
 - The `no FaceMorphLockFix.ini` log line now says the file is optional and not in the download. The README, LICENSE,
   NOTICE and THIRD-PARTY-NOTICES now sit in `SKSE/Plugins/FaceMorphLockFix/` in the zip (as in Dopem's other fixes),
   not at the root of `Data`. No change to the fix or the notice.
+- Built with the shared C runtime (`/MD`, the Microsoft Visual C++ Redistributable) instead of building it into the
+  DLL. A DLL with the C runtime built in takes fiber local storage (FLS) slots, and Windows 7 and 8 allow only 128 per
+  process; when a setup runs out, the game crashes at launch. Needs the latest Visual C++ 2015-2022 Redistributable
+  (x64), which most setups already have.
 
 ## 1.2.0
 
