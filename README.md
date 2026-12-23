@@ -9,7 +9,7 @@ can freeze the game for good: the screen stops, the sound may loop, and nothing 
 **Download:** [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/203632) ·
 [GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases)
 
-**Also available in one file:** [Dopem's Fixes - All in One](https://github.com/Dopem00/Dopems-Fixes) ([Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/204402)) has this same fix together with Door Path Null Cell Fix and Papyrus Long String Fix, with one switch per fix. It is at 1.0.1, built with the shared C runtime (fewer FLS slots).
+**Also available in one file:** [Dopem's Fixes - All in One](https://github.com/Dopem00/Dopems-Fixes) ([Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/204402)) has this same fix together with Door Path Null Cell Fix, Papyrus Long String Fix and NPC Height and Weight Fix, with one switch per fix. It is at 1.1.0.
 
 ## The bug in plain words
 
