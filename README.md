@@ -9,7 +9,7 @@ can freeze the game for good: the screen stops, the sound may loop, and nothing 
 **Download:** [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/203632) ·
 [GitHub releases](https://github.com/Dopem00/FaceMorphLock-Fix/releases)
 
-**Also available in one file:** [Dopem's Fixes - All in One](https://github.com/Dopem00/Dopems-Fixes) ([Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/204402)) has this same fix together with Door Path Null Cell Fix, Papyrus Long String Fix and NPC Height and Weight Fix, with one switch per fix. It is at 1.1.0.
+**Also available in one file:** [Dopem's Fixes - All in One](https://github.com/Dopem00/Dopems-Fixes) ([Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/204402)) has this same fix together with Door Path Null Cell Fix, Papyrus Long String Fix and NPC Height and Weight Fix, with one switch per fix. If you want only this fix, stay here. You do not need both.
 
 ## The bug in plain words
 
@@ -150,8 +150,8 @@ Sources: meh321's SE-to-AE address match (`se-ae-attempted-match.csv` in
 [alandtse/skyrim_vr_address_library](https://github.com/alandtse/skyrim_vr_address_library)) maps SE `0x1403D6410` to
 AE 1.6.318 `0x1403EE300` (ID 26917) and the two lock functions to 70950 / 70952. The SE and VR functions are `0x4D0`
 bytes long, like AE's. The VR addresses come from the same repo's `addrlib.csv`, the source of the VR Address Library.
-The SE and VR code bytes have not been seen by us. That is why the plugin checks the full pattern first and, on a
-mismatch, writes the whole function to its log. (From 1.1.1: the SE and VR bytes have now been seen in players' logs, and both matched.)
+The SE and VR code was seen in players' logs, and both matched byte for byte. The plugin still checks the full pattern
+first and, on a mismatch, writes the whole function to its log.
 
 ### On VR 1.4.15 (from 1.1.1)
 
@@ -171,8 +171,7 @@ the function's bytes go to the log. Tested in game on VR 1.4.15 by ITSCOMING (19
 On every runtime, the plugin now looks its Address Library IDs up in the loaded table before it uses them. An ID that
 is missing, or a missing Address Library file, is one `not applied` line in the log, never a load error.
 
-If you play on SE or VR, please send us your `FaceMorphLockFix.log` (GitHub issue or Nexus comment), whether it says
-`applied` or `not applied`.
+If your `FaceMorphLockFix.log` says `not applied`, please send it to us (GitHub issue or Nexus comment).
 
 ## Which NPC (from 1.2.0)
 
@@ -227,15 +226,16 @@ same safe way as the fix's own; if one is missing, only that detail is left out.
 - `applied: ID 26917 +0x80 ... cave at 0x...`: the fix is active.
 - `not applied (bytes differ): ...`: your game's code is different. Nothing was changed. The lines after it, from
   `code dump for the author` to `code dump end`, are the function's bytes: please send them to us.
-- `SE runtime: ...` / `VR runtime: ...` and `... the code matched the expected pattern byte for byte`: you are on a
-  runtime we could not test yet, and the fix applied. Please tell us. On SE 1.5.97, 1.1.1 should log
+- `SE runtime: ...` / `VR runtime: ...` and `... the code matched the expected pattern byte for byte`: you are on SE or
+  VR, and the fix applied. Up to 1.2.1 these lines still say "not tested in game yet" and ask you to tell the author.
+  That is old: players have confirmed both. On SE 1.5.97, 1.1.1 should log
   `applied: ID 26342 +0x85 ...` and `... byte for byte (setae+jz at +0x85) ...`.
 - `not applied: Address Library ID N is not in this game's address library, nothing patched`: your Address Library
   file does not have one of the IDs. Nothing was changed and the game runs as without the plugin. Please tell us your
   game version.
 - VR: `FaceMorphLockFix.log` is in `Documents/My Games/Skyrim VR/SKSE/`. 1.1.1 should log
   `VR runtime: the offsets and code bytes ...`, then either `applied: offset 0x3E5D80 +0x80 ...` (or `+0x85`) and
-  `VR 1.4.15.0: the code matched ...`, or `not applied (bytes differ)` with the code dump. Both are worth sending.
+  `VR 1.4.15.0: the code matched ...`, or `not applied (bytes differ)` with the code dump. Please send us the second one.
 - `not applied: ... another plugin has patched this spot`: another fix is already there. Nothing was changed.
 - `leak path taken N time(s) since the game started`: written on new game, load and save. Each time is one place where
   the game would have left a face locked. A number above 0 means a head part's `.tri` does not match its mesh. The plugin
@@ -248,7 +248,7 @@ same safe way as the fix's own; if one is missing, only that detail is left out.
 ## Install
 
 Requirements: [SKSE64](https://skse.silverlock.org/) and [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
-(AE version on AE, "All in one" on SE 1.5.97). On VR: [SKSEVR](https://skse.silverlock.org/). From 1.1.1 the
+(take the main file, All in One: the same file works for 1.5.97, 1.6 and 1.7). On VR: [SKSEVR](https://skse.silverlock.org/). From 1.1.1 the
 plugin does not read the [VR Address Library for SKSEVR](https://www.nexusmods.com/skyrimspecialedition/mods/58101)
 (most VR setups have it for other plugins; it does no harm). The [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)
 (x64, the latest 2015-2022 version; most setups have it already): from 1.2.1 the plugin uses the shared C runtime.
