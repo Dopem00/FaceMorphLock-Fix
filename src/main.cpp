@@ -1,6 +1,7 @@
 // FaceMorphLock Fix - Copyright (C) 2026 Dopem - https://github.com/Dopem00/FaceMorphLock-Fix
 // SPDX-License-Identifier: GPL-3.0-or-later (see LICENSE and NOTICE; credit "FaceMorphLock Fix by Dopem" must be kept)
 #include "PCH.h"
+#include "LogFile.h"
 #include "Notice.h"
 #include "Pattern.h"
 #include "Targets.h"
@@ -56,7 +57,7 @@ namespace
 		if (!path) {
 			return;
 		}
-		auto sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>((*path / "FaceMorphLockFix.log").string(), true);
+		auto sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(fml::OpenLog(*path / "FaceMorphLockFix.log"));
 		auto log = std::make_shared<spdlog::logger>("FaceMorphLockFix", std::move(sink));
 		log->set_level(spdlog::level::info);
 		log->flush_on(spdlog::level::info);

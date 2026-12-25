@@ -227,7 +227,7 @@ same safe way as the fix's own; if one is missing, only that detail is left out.
 - `not applied (bytes differ): ...`: your game's code is different. Nothing was changed. The lines after it, from
   `code dump for the author` to `code dump end`, are the function's bytes: please send them to us.
 - `SE runtime: ...` / `VR runtime: ...` and `... the code matched the expected pattern byte for byte`: you are on SE or
-  VR, and the fix applied. Up to 1.2.1 these lines still say "not tested in game yet" and ask you to tell the author.
+  VR, and the fix applied. Up to 1.2.2 these lines still say "not tested in game yet" and ask you to tell the author.
   That is old: players have confirmed both. On SE 1.5.97, 1.1.1 should log
   `applied: ID 26342 +0x85 ...` and `... byte for byte (setae+jz at +0x85) ...`.
 - `not applied: Address Library ID N is not in this game's address library, nothing patched`: your Address Library
